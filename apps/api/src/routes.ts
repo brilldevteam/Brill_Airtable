@@ -29,6 +29,7 @@ import {
 } from "@brill/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { portalTables } from "./portal";
 import { baseAccess, fieldTableId, recordTableId, tableAccess, viewTableId, workspaceAccess, checkFieldEdits, checkRecordAccess, EDIT_ACCESS, type EditAccess } from "./access";
 import { buildViewQuery } from "./viewQuery";
 import { requireUser } from "./auth";
@@ -350,10 +351,16 @@ export function registerRoutes(app: FastifyInstance, db: Db) {
     const { baseId } = req.params as { baseId: string };
     const access = await baseAccess(db, user.id, baseId, "read");
     const base = await db.one(`SELECT id, workspace_id AS "workspaceId", name, color FROM bases WHERE id=$1`, [baseId]);
-    const tables = (await db.query(`SELECT * FROM tables WHERE base_id=$1 ORDER BY position, id`, [baseId])).map(toTable);
+    let tables = (await db.query(`SELECT * FROM tables WHERE base_id=$1 ORDER BY position, id`, [baseId])).map(toTable);
+    // Client portal: people invited to just this base only see the tables set up for them.
+    const portal = access.guest && (await portalTables(db, baseId)) !== null;
+    if (portal) {
+      const open = (await portalTables(db, baseId))!;
+      tables = tables.filter((t) => open.has(t.id));
+    }
     // The client uses the role to hide controls the user isn't allowed to use (the server still checks).
     // "guest" = invited to this base only (e.g. a client), not a member of the workspace.
-    return { base, tables, role: access.role, guest: access.guest };
+    return { base, tables, role: access.role, guest: access.guest, portal };
   });
 
   app.post("/api/bases/:baseId/tables", async (req) => {
@@ -421,7 +428,7 @@ export function registerRoutes(app: FastifyInstance, db: Db) {
       });
       fields = await loadFields(db, tableId);
     }
-    const { sql, params } = buildViewQuery(tableId, fields, view.config);
+    const { sql, params } = buildViewQuery(tableId, fields, view.config, req.portalRestrict);
     const records = (await db.query(sql, params)).map(toRecord);
     return { records, ...(await displayData(db, fields, records)) };
   });

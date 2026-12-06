@@ -5,7 +5,11 @@ import { LIST_OPS, VALUELESS_OPS, effectiveType, operatorsFor, type Field, type 
  * Field ids and values are always passed as parameters, never concatenated into SQL.
  * Incomplete conditions (no value yet, deleted field, wrong operator) are ignored, like Airtable.
  */
-export function buildViewQuery(tableId: string, fields: Field[], config: ViewConfig) {
+export function buildViewQuery(
+  tableId: string, fields: Field[], config: ViewConfig,
+  /** Client portal: only records whose person field names this user. */
+  restrict?: { fieldId: string; userId: string },
+) {
   const params: unknown[] = [tableId];
   const p = (v: unknown) => {
     params.push(v);
@@ -21,7 +25,8 @@ export function buildViewQuery(tableId: string, fields: Field[], config: ViewCon
     if (sql) conditions.push(sql);
   }
   const joiner = config.filters.conjunction === "or" ? " OR " : " AND ";
-  const where = conditions.length ? ` AND (${conditions.join(joiner)})` : "";
+  let where = conditions.length ? ` AND (${conditions.join(joiner)})` : "";
+  if (restrict) where += ` AND cells->${p(restrict.fieldId)} @> to_jsonb(${p(restrict.userId)}::text)`;
 
   const orderBy: string[] = [];
   // Grouped grids order by the group fields first, so each group's records come together;

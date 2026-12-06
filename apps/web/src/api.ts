@@ -93,6 +93,10 @@ export interface BaseSharing {
   guests: Member[];
   invites: (PendingInvite & { scope: "base" | "workspace" })[];
 }
+export interface PortalConfig {
+  enabled: boolean;
+  tables: { id: string; name: string; fieldId: string | null; personFields: { id: string; name: string }[] }[];
+}
 export interface WebhookInfo {
   id: string; baseId: string; tableId: string | null; url: string; secret: string; active: boolean;
   lastStatus: number | null; lastError: string | null; lastAt: string | null;
@@ -142,6 +146,8 @@ export const api = {
   apiTokens: () => call<{ tokens: { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null }[] }>("GET", "/api/tokens"),
   createApiToken: (name: string) => call<{ id: string; name: string; token: string }>("POST", "/api/tokens", { name }),
   deleteApiToken: (id: string) => call("DELETE", `/api/tokens/${id}`),
+  portal: (baseId: string) => call<PortalConfig>("GET", `/api/bases/${baseId}/portal`),
+  setPortal: (baseId: string, enabled: boolean, tables: Record<string, string | null>) => call("PUT", `/api/bases/${baseId}/portal`, { enabled, tables }),
   webhooks: (baseId: string) => call<{ webhooks: WebhookInfo[] }>("GET", `/api/bases/${baseId}/webhooks`),
   createWebhook: (baseId: string, url: string, tableId: string | null) => call<{ webhook: WebhookInfo }>("POST", `/api/bases/${baseId}/webhooks`, { url, tableId }),
   setWebhookActive: (id: string, active: boolean) => call("PATCH", `/api/webhooks/${id}`, { active }),
@@ -156,7 +162,7 @@ export const api = {
   updateBase: (id: string, patch: { name?: string; color?: string; icon?: string | null }) => call("PATCH", `/api/bases/${id}`, patch),
   deleteBase: (id: string) => call("DELETE", `/api/bases/${id}`),
 
-  base: (id: string) => call<{ base: Base; tables: Table[]; role: Role; guest: boolean }>("GET", `/api/bases/${id}`),
+  base: (id: string) => call<{ base: Base; tables: Table[]; role: Role; guest: boolean; portal?: boolean }>("GET", `/api/bases/${id}`),
   collaborators: (baseId: string) => call<{ users: { id: string; name: string; email: string }[] }>("GET", `/api/bases/${baseId}/collaborators`),
   baseSharing: (baseId: string) => call<BaseSharing>("GET", `/api/bases/${baseId}/sharing`),
   inviteToBase: (baseId: string, email: string, role: Role) =>

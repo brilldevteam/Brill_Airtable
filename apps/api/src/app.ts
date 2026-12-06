@@ -14,6 +14,7 @@ import { registerAirtableImport, type AirtableImportOptions } from "./airtableIm
 import { registerBaseLogos } from "./baseLogos";
 import { registerNotifications } from "./notifications";
 import { registerDeveloper } from "./developer";
+import { registerPortal } from "./portal";
 import { registerMembers } from "./members";
 import { registerRealtime } from "./realtime";
 import { registerRoutes } from "./routes";
@@ -120,6 +121,7 @@ export function buildApp(db: Db, opts: AppOptions) {
   }));
   app.after(() => {
     registerAuth(app, db, { secureCookies: opts.secureCookies ?? false, mailer, appUrl, signups: opts.signups ?? "open", embedded: (opts.embedOrigins?.length ?? 0) > 0 });
+    registerPortal(app, db);
     registerRealtime(app, db);
     registerRoutes(app, db);
     const files = registerFiles(app, db, opts.filesDir);

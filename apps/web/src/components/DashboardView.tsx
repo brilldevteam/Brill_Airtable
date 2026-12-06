@@ -402,8 +402,8 @@ function WidgetDialog({ widget, tables, defaultTableId, onSave, onClose }: {
 }
 
 /** Dashboards of a base: the tab list and the selected one. */
-export function useDashboards(baseId: string) {
-  return useQuery({ queryKey: ["dashboards", baseId], queryFn: () => api.dashboards(baseId) });
+export function useDashboards(baseId: string, enabled = true) {
+  return useQuery({ queryKey: ["dashboards", baseId], queryFn: () => api.dashboards(baseId), enabled, retry: false });
 }
 
 /** New dashboard: about one table (with ready-made widgets) or a blank one that mixes tables. */

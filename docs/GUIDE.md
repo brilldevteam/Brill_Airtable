@@ -242,3 +242,14 @@ Browser (React + Vite)            API (Node + Fastify)                Storage
 ## 13. What isn't built yet
 
 Scheduled automations, public dashboard links, Google sign-in, two-factor sign-in, record paging for very large tables, and production hosting. [SAAS_PLAN.md](../SAAS_PLAN.md) covers these and the move to a SaaS product.
+
+## Client portal
+
+Share one base with a client (Share → invite to this base only), then open the base menu (click its name) → **Client portal**.
+Turn on **Limit clients to their own records** and, for each table, choose the Person field that names the client (for example *Client*), or leave the table hidden.
+
+- Clients only see the tables you chose, and only the records where that Person field names them. The filtering happens on the server, so other records are never sent.
+- They can edit and comment on their own records. New records they create are assigned to them, and they can't change who a record belongs to.
+- Dashboards, Forms, trash, link pickers, other tables and everything else team-only are closed to them.
+- Your team (workspace members) always see everything. Turn the setting off to go back to the normal guest view.
+- Tag the client in the Person field (with "Notify people" on) and they're notified when you change their record.

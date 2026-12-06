@@ -1,6 +1,6 @@
 import type { Table } from "@brill/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CheckSquare, ChevronDown, FileSpreadsheet, LayoutDashboard, Webhook, Pencil, Plus, Sheet, Square, Trash2, Users, X } from "lucide-react";
+import { Check, CheckSquare, ChevronDown, FileSpreadsheet, LayoutDashboard, Webhook, UserCheck, Pencil, Plus, Sheet, Square, Trash2, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
@@ -16,6 +16,7 @@ import { TableWorkspace } from "../components/TableWorkspace";
 import { FormsPage } from "../components/FormsPage";
 import { BaseIcon } from "../components/BaseIcon";
 import { useBaseEvents } from "../useBaseEvents";
+import { PortalDialog } from "../components/PortalDialog";
 import { WebhooksDialog } from "../components/WebhooksDialog";
 import { ImportCsvDialog } from "../components/ImportCsvDialog";
 
@@ -27,13 +28,15 @@ export function BasePage() {
   const dashMode = pathname.startsWith(`/base/${baseId}/dash`);
   const formsMode = pathname === `/base/${baseId}/forms`;
   const dataMode = !dashMode && !formsMode;
-  const dashQ = useDashboards(baseId!);
+  const q = useQuery({ queryKey: ["base", baseId], queryFn: () => api.base(baseId!) });
+  // Client portal: people invited to just this base only get their tables and records.
+  const portalGuest = !!q.data?.portal && !!q.data?.guest;
+  const dashQ = useDashboards(baseId!, !!q.data && !portalGuest);
   const dashboards = dashQ.data?.dashboards ?? [];
   const [dashMenu, setDashMenu] = useState<{ dash: Dashboard; anchor: Anchor } | null>(null);
   const nav = useNavigate();
   const qc = useQueryClient();
   const dialogs = useDialogs();
-  const q = useQuery({ queryKey: ["base", baseId], queryFn: () => api.base(baseId!) });
   const [error, setError] = useState<string | null>(null);
   const [baseMenu, setBaseMenu] = useState<Anchor | null>(null);
   const [tableMenu, setTableMenu] = useState<{ table: Table; anchor: Anchor } | null>(null);
@@ -42,6 +45,7 @@ export function BasePage() {
   const [newDash, setNewDash] = useState(false);
   const createdTable = useRef<string | null>(null);
   const [hooks, setHooks] = useState(false);
+  const [portal, setPortal] = useState(false);
   const [addMenu, setAddMenu] = useState<Anchor | null>(null);
   const [importingTable, setImportingTable] = useState(false);
   /** Non-null while picking several tables to delete. */
@@ -160,13 +164,13 @@ export function BasePage() {
         <nav className="base-nav" aria-label="Base sections">
           <Link className={dataMode ? "on" : ""} to={`/base/${baseId}/${dataTableId ?? ""}`}>Data</Link>
           {canDesign && !guest && <button className={automating ? "on" : ""} onClick={() => setAutomating(true)}>Automations</button>}
-          <Link className={dashMode ? "on" : ""} to={`/base/${baseId}/dash`}>Dashboards</Link>
-          <Link className={formsMode ? "on" : ""} to={`/base/${baseId}/forms`}>Forms</Link>
+          {!portalGuest && <Link className={dashMode ? "on" : ""} to={`/base/${baseId}/dash`}>Dashboards</Link>}
+          {!portalGuest && <Link className={formsMode ? "on" : ""} to={`/base/${baseId}/forms`}>Forms</Link>}
         </nav>
         <span className={"live-dot" + (live ? " on" : "")} title={live ? "Live — changes from your team appear automatically" : "Reconnecting…"}>
           <span /> <i className="live-label hide-sm">{live ? "Live" : "Offline"}</i>
         </span>
-        <button className="btn sm share-btn" onClick={() => setSharing(true)}><Users size={14} /> Share</button>
+        {!portalGuest && <button className="btn sm share-btn" onClick={() => setSharing(true)}><Users size={14} /> Share</button>}
       </AppBar>
       {sharing && <ShareDialog baseId={base.id} onClose={() => setSharing(false)} />}
       {automating && <AutomationsPanel baseId={base.id} tables={tables} onClose={() => setAutomating(false)} />}
@@ -236,6 +240,7 @@ export function BasePage() {
         )}
       </nav>}
 
+      {portal && <PortalDialog baseId={base.id} onClose={() => { setPortal(false); void refresh(); }} />}
       {hooks && <WebhooksDialog baseId={base.id} tables={tables} onClose={() => setHooks(false)} />}
       {addMenu && (
         <Popover anchor={addMenu} onClose={() => setAddMenu(null)} minWidth={230}>
@@ -320,6 +325,7 @@ export function BasePage() {
         <Popover anchor={baseMenu} onClose={() => setBaseMenu(null)} minWidth={210}>
           <div className="menu">
             <button onClick={() => { setBaseMenu(null); renameBase(); }}><Pencil size={15} /> Rename base</button>
+            <button onClick={() => { setBaseMenu(null); setPortal(true); }}><UserCheck size={15} /> Client portal</button>
             <button onClick={() => { setBaseMenu(null); setHooks(true); }}><Webhook size={15} /> Webhooks</button>
             {role === "owner" && (
               <>

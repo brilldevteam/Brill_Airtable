@@ -242,7 +242,7 @@ export function registerImportExport(app: FastifyInstance, db: Db) {
       .map((id) => all.find((f) => f.id === id)!)
       .filter(Boolean);
 
-    const { sql, params } = buildViewQuery(tableId, all, config);
+    const { sql, params } = buildViewQuery(tableId, all, config, req.portalRestrict);
     const records = (await db.query(sql, params)).map(toRecord);
     const { labels, files } = await displayData(db, all, records);
     const origin = `${req.protocol}://${req.headers.host ?? "localhost"}`;

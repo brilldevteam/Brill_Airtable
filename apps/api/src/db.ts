@@ -339,6 +339,10 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX webhooks_base_idx ON webhooks (base_id)
   `,
+  /* 020 client portal: people invited to just one base only see records that name them */ `
+  ALTER TABLE bases ADD COLUMN portal BOOLEAN NOT NULL DEFAULT false;
+  ALTER TABLE tables ADD COLUMN portal_field_id TEXT
+  `,
 ];
 
 async function migrate(db: Db) {
