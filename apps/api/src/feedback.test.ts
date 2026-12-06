@@ -114,6 +114,21 @@ describe("notifications", () => {
     expect((await call(mate.sid, "GET", "/api/notifications")).body.unread).toBe(0);
   });
 
+  it("@Name in a long-text cell notifies that person; edits notify people tagged on the record once", async () => {
+    const notes = (await call(owner.sid, "POST", `/api/tables/${tableId}/fields`, { name: "Brief", type: "longText" })).body.field;
+    const who = (await call(owner.sid, "POST", `/api/tables/${tableId}/fields`, { name: "Client", type: "user", options: { notify: true } })).body.field;
+    const rec = (await call(owner.sid, "POST", `/api/tables/${tableId}/records`, { cells: { Name: "Cell mention test", Client: [mate.id] } })).body.record;
+    await call(mate.sid, "POST", "/api/notifications/read", {});
+    await call(owner.sid, "PATCH", `/api/records/${rec.id}`, { cells: { [notes.id]: "Please review, @Max Mate" } });
+    const list = (await call(mate.sid, "GET", "/api/notifications")).body.notifications.filter((n: any) => !n.read);
+    expect(list.map((n: any) => n.kind).sort()).toEqual(["mention", "updated"]);
+    expect(list.find((n: any) => n.kind === "mention").body).toBe("Please review, @Max Mate");
+    // A second edit doesn't pile up another unread "updated".
+    await call(owner.sid, "PATCH", `/api/records/${rec.id}`, { cells: { Name: "Cell mention test 2" } });
+    expect((await call(mate.sid, "GET", "/api/notifications")).body.unread).toBe(2);
+    void who;
+  });
+
   it("@mentions in comments notify the people mentioned (only if they can open the base)", async () => {
     const outsider = await signUp("out@else.test", "Otto Outsider");
     const rec = (await call(owner.sid, "POST", `/api/tables/${tableId}/records`, { cells: { Name: "Caption" } })).body.record;

@@ -19,6 +19,8 @@ declare module "fastify" {
   interface FastifyRequest {
     user?: User;
     sessionHash?: string;
+    /** Signed in with an API token (no session): it can't change account settings or make more tokens. */
+    viaToken?: boolean;
   }
 }
 
@@ -103,6 +105,19 @@ export function registerAuth(app: FastifyInstance, db: Db, opts: { secureCookies
 
   // Attach the logged-in user (if any) to every request; slide the idle expiry now and then.
   app.addHook("onRequest", async (req, reply) => {
+    const bearer = /^Bearer (brl_[A-Za-z0-9_-]{20,80})$/.exec(req.headers.authorization ?? "");
+    if (bearer && !req.cookies[SESSION_COOKIE]) {
+      const row = await db.one<User & { verified: boolean; tid: string; last: string | null }>(
+        `SELECT u.id, u.email, u.name, u.email_verified_at IS NOT NULL AS verified, t.id AS tid, t.last_used_at AS last
+         FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1`,
+        [hashToken(bearer[1])],
+      );
+      if (!row) throw new HttpError(401, "That API token isn't valid (it may have been revoked)");
+      req.user = { id: row.id, email: row.email, name: row.name, emailVerified: row.verified };
+      req.viaToken = true;
+      if (!row.last || Date.now() - new Date(row.last).getTime() > 60_000) await db.query(`UPDATE api_tokens SET last_used_at=now() WHERE id=$1`, [row.tid]);
+      return;
+    }
     const sid = req.cookies[SESSION_COOKIE];
     if (!sid) return;
     const h = hashSid(sid);

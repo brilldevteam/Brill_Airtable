@@ -23,7 +23,7 @@ import type { ViewContext } from "./TableWorkspace";
 import { ViewIcon } from "./ViewSidebar";
 import { useCollaborators } from "./PeoplePicker";
 
-type Panel = "hide" | "filter" | "sort" | "group" | "height" | "stack" | "more" | "date" | "color" | "cover" | "size" | "view";
+type Panel = "hide" | "filter" | "sort" | "group" | "height" | "stack" | "more" | "date" | "endDate" | "color" | "cover" | "size" | "view";
 
 /** What the view name menu can do (rename, duplicate, delete). */
 export interface ViewActions { rename: () => void; duplicate: () => void; remove: (() => void) | null }
@@ -50,6 +50,7 @@ export function ViewToolbar({ ctx, recordCount, loading, sidebarOpen, onToggleSi
   const stackField = allFields.find((f) => f.id === cfg.stackFieldId);
   const dateField = allFields.find((f) => f.id === cfg.dateFieldId && isDateLike(f));
   const colorField = allFields.find((f) => f.id === cfg.colorFieldId);
+  const endDateField = allFields.find((f) => f.id === cfg.endDateFieldId && isDateLike(f));
   const coverField = allFields.find((f) => f.id === cfg.coverFieldId);
   const pick = (label: string, list: typeof allFields, current: string | null, onPick: (id: string | null) => void, allowNone = false) => (
     <div className="menu">
@@ -84,6 +85,19 @@ export function ViewToolbar({ ctx, recordCount, loading, sidebarOpen, onToggleSi
             <CalendarDays size={15} /> {dateField ? dateField.name : "Choose a date field"}
           </button>
           <button className="tool" title="Colour events by" onClick={toggle("color")}>
+            <Palette size={15} /> <span className="tool-label">{colorField ? `Colour: ${colorField.name}` : "Colour"}</span>
+          </button>
+        </>
+      )}
+      {view.type === "timeline" && (
+        <>
+          <button className={"tool" + (dateField ? "" : " warn")} title="Start date" onClick={toggle("date")}>
+            <CalendarDays size={15} /> {dateField ? `Start: ${dateField.name}` : "Choose a start date"}
+          </button>
+          <button className="tool" title="End date" onClick={toggle("endDate")}>
+            <CalendarDays size={15} /> <span className="tool-label">{endDateField ? `End: ${endDateField.name}` : "End date"}</span>
+          </button>
+          <button className="tool" title="Colour bars by" onClick={toggle("color")}>
             <Palette size={15} /> <span className="tool-label">{colorField ? `Colour: ${colorField.name}` : "Colour"}</span>
           </button>
         </>
@@ -178,6 +192,7 @@ export function ViewToolbar({ ctx, recordCount, loading, sidebarOpen, onToggleSi
             </div>
           )}
           {open.panel === "date" && pick("Place records by", allFields.filter(isDateLike), cfg.dateFieldId, (id) => updateConfig({ dateFieldId: id }))}
+          {open.panel === "endDate" && pick("Bars end at", allFields.filter(isDateLike), cfg.endDateFieldId, (id) => updateConfig({ endDateFieldId: id }), true)}
           {open.panel === "color" && pick("Colour events by", allFields.filter((f) => f.type === "singleSelect"), cfg.colorFieldId, (id) => updateConfig({ colorFieldId: id }), true)}
           {open.panel === "cover" && (
             <>

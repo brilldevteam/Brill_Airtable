@@ -6,11 +6,16 @@ import { api } from "../api";
 import { FieldIcon } from "./fieldIcons";
 
 interface Props {
-  tableId: string;
-  fields: Field[];
+  /** Import into this existing table… */
+  tableId?: string;
+  fields?: Field[];
+  /** …or (Add table → Import) create a new table from the file. */
+  newTable?: { baseId: string; onCreated: (tableId: string) => void };
   onDone: () => void;
   onClose: () => void;
 }
+
+const PRIMARY = "__primary__";
 
 type Target = { kind: "skip" } | { kind: "field"; fieldId: string } | { kind: "new"; type: FieldType };
 
@@ -32,7 +37,9 @@ function guessType(values: string[]): FieldType {
   return "singleLineText";
 }
 
-export function ImportCsvDialog({ tableId, fields, onDone, onClose }: Props) {
+export function ImportCsvDialog({ tableId: existingTableId, fields: existingFields, newTable, onDone, onClose }: Props) {
+  // In new-table mode the first column becomes the table's primary field.
+  const fields: Field[] = newTable ? [{ id: PRIMARY, name: "Primary field", type: "singleLineText" } as Field] : existingFields ?? [];
   const input = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [columns, setColumns] = useState<string[]>([]);
@@ -60,7 +67,7 @@ export function ImportCsvDialog({ tableId, fields, onDone, onClose }: Props) {
         // Match columns to fields by name; otherwise offer a new field with a guessed type.
         const t: Record<string, Target> = {};
         for (const c of cols) {
-          const match = writable.find((f) => f.name.toLowerCase() === c.toLowerCase());
+          const match = newTable ? (c === cols[0] ? writable[0] : undefined) : writable.find((f) => f.name.toLowerCase() === c.toLowerCase());
           t[c] = match ? { kind: "field", fieldId: match.id } : { kind: "new", type: guessType(res.data.map((r) => r[c] ?? "")) };
         }
         setTargets(t);
@@ -72,16 +79,31 @@ export function ImportCsvDialog({ tableId, fields, onDone, onClose }: Props) {
   const run = async () => {
     setError(null);
     try {
+      let tableId = existingTableId!;
+      let known = fields;
+      let primaryId = "";
+      if (newTable) {
+        const base = (fileName ?? "Imported table").replace(/\.[^.]+$/, "").trim() || "Imported table";
+        const { table } = await api.createTable(newTable.baseId, base.slice(0, 80), true);
+        tableId = table.id;
+        primaryId = table.primaryFieldId ?? "";
+        known = [];
+        newTable.onCreated(tableId);
+      }
       // 1. Create new fields.
       const colToField: Record<string, string> = {};
       for (const c of columns) {
         const t = targets[c];
-        if (t.kind === "field") colToField[c] = t.fieldId;
+        if (t.kind === "field") {
+          colToField[c] = t.fieldId === PRIMARY ? primaryId : t.fieldId;
+          if (t.fieldId === PRIMARY) { await api.updateField(primaryId, { name: c }); known = [...known, { id: primaryId, name: c, type: "singleLineText" } as Field]; }
+        }
         if (t.kind === "new") {
           let name = c;
-          for (let i = 2; fields.some((f) => f.name.toLowerCase() === name.toLowerCase()); i++) name = `${c} ${i}`;
+          for (let i = 2; known.some((f) => f.name.toLowerCase() === name.toLowerCase()); i++) name = `${c} ${i}`;
           const { field } = await api.createField(tableId, { name, type: t.type, options: t.type === "number" ? { precision: 2 } : {} });
           colToField[c] = field.id;
+          known = [...known, field];
         }
       }
       // 2. Send records in chunks; the server converts values (typecast).
@@ -110,8 +132,8 @@ export function ImportCsvDialog({ tableId, fields, onDone, onClose }: Props) {
         <div className="modal-head">
           <div className="modal-icon"><FileSpreadsheet size={18} /></div>
           <div>
-            <h3>Import CSV</h3>
-            <p className="modal-sub">Add rows from a spreadsheet to this table. Match each column to a field, or create a new one.</p>
+            <h3>{newTable ? "Import a table from CSV" : "Import CSV"}</h3>
+            <p className="modal-sub">{newTable ? "Create a new table from a spreadsheet. Each column becomes a field." : "Add rows from a spreadsheet to this table. Match each column to a field, or create a new one."}</p>
           </div>
         </div>
 

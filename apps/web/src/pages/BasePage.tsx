@@ -1,7 +1,7 @@
 import type { Table } from "@brill/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, LayoutDashboard, Pencil, Plus, Sheet, Trash2, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, CheckSquare, ChevronDown, FileSpreadsheet, LayoutDashboard, Webhook, Pencil, Plus, Sheet, Square, Trash2, Users, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { BASE_COLORS, BASE_TINTS } from "../colors";
@@ -16,6 +16,8 @@ import { TableWorkspace } from "../components/TableWorkspace";
 import { FormsPage } from "../components/FormsPage";
 import { BaseIcon } from "../components/BaseIcon";
 import { useBaseEvents } from "../useBaseEvents";
+import { WebhooksDialog } from "../components/WebhooksDialog";
+import { ImportCsvDialog } from "../components/ImportCsvDialog";
 
 const RECORD_ACCESS_LABEL = { all: "Everyone who can edit", team: "Workspace team only", creators: "Creators and owners only" } as const;
 
@@ -38,6 +40,12 @@ export function BasePage() {
   const [sharing, setSharing] = useState(false);
   const [automating, setAutomating] = useState(false);
   const [newDash, setNewDash] = useState(false);
+  const createdTable = useRef<string | null>(null);
+  const [hooks, setHooks] = useState(false);
+  const [addMenu, setAddMenu] = useState<Anchor | null>(null);
+  const [importingTable, setImportingTable] = useState(false);
+  /** Non-null while picking several tables to delete. */
+  const [picked, setPicked] = useState<Set<string> | null>(null);
   const live = useBaseEvents(baseId);
   // "Recently opened" on the home page.
   useEffect(() => { if (baseId) api.baseOpened(baseId).catch(() => undefined); }, [baseId]);
@@ -104,6 +112,25 @@ export function BasePage() {
       danger: true,
     });
     if (ok) run(async () => { await api.deleteTable(t.id); await refresh(); });
+  };
+  const togglePick = (id: string) => setPicked((p) => { const n = new Set(p ?? []); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const deletePicked = async () => {
+    const ids = [...(picked ?? [])];
+    if (!ids.length) return;
+    if (ids.length >= tables.length) { setError("A base needs at least one table — leave one unselected."); return; }
+    const names = tables.filter((t) => ids.includes(t.id)).map((t) => `“${t.name}”`).join(", ");
+    const ok = await dialogs.confirm({
+      title: `Delete ${ids.length} table${ids.length === 1 ? "" : "s"}?`,
+      message: `${names} and all their records will be permanently deleted. This can't be undone.`,
+      confirmText: `Delete ${ids.length} table${ids.length === 1 ? "" : "s"}`,
+      danger: true,
+    });
+    if (!ok) return;
+    run(async () => {
+      for (const id of ids) await api.deleteTable(id);
+      setPicked(null);
+      await refresh();
+    });
   };
   const addDashboard = () => setNewDash(true);
   /** One ready-made dashboard per table that doesn't have one yet. */
@@ -172,11 +199,16 @@ export function BasePage() {
               key={t.id}
               to={`/base/${baseId}/${t.id}`}
               className={"tab" + (active ? " active" : "")}
-              onDoubleClick={(e) => { e.preventDefault(); if (canDesign) renameTable(t); }}
+              onClick={(e) => {
+                if (picked) { e.preventDefault(); togglePick(t.id); }
+                else if (canDesign && tables.length > 1 && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setPicked(new Set([t.id])); }
+              }}
+              onDoubleClick={(e) => { e.preventDefault(); if (canDesign && !picked) renameTable(t); }}
               onContextMenu={(e) => { if (!canDesign) return; e.preventDefault(); setTableMenu({ table: t, anchor: anchorOf(e.currentTarget) }); }}
             >
+              {picked && (picked.has(t.id) ? <CheckSquare size={15} /> : <Square size={15} />)}
               {t.name}
-              {active && canDesign && (
+              {active && canDesign && !picked && (
                 <span
                   className="tab-menu"
                   role="button"
@@ -189,13 +221,43 @@ export function BasePage() {
             </Link>
           );
         })}
-        {dataMode && canDesign && (
-          <button className="tab add" onClick={addTable} title="Add a table">
+        {dataMode && canDesign && !picked && (
+          <button className="tab add" onClick={(e) => setAddMenu(anchorOf(e.currentTarget))} title="Add a table">
             <Plus size={15} /> <span className="hide-sm">Add table</span>
           </button>
         )}
+        {dataMode && picked && (
+          <span className="tab-select-bar">
+            <b>{picked.size} selected</b>
+            <button className="btn sm" onClick={() => setPicked(new Set(tables.map((t) => t.id)))}>Select all</button>
+            <button className="btn sm danger" disabled={!picked.size} onClick={deletePicked}><Trash2 size={14} /> Delete</button>
+            <button className="btn sm" onClick={() => setPicked(null)}><X size={14} /> Cancel</button>
+          </span>
+        )}
       </nav>}
 
+      {hooks && <WebhooksDialog baseId={base.id} tables={tables} onClose={() => setHooks(false)} />}
+      {addMenu && (
+        <Popover anchor={addMenu} onClose={() => setAddMenu(null)} minWidth={230}>
+          <div className="menu">
+            <div className="menu-label">Add a table</div>
+            <button onClick={() => { setAddMenu(null); addTable(); }}><Plus size={15} /> Start with an empty table</button>
+            <button onClick={() => { setAddMenu(null); setImportingTable(true); }}><FileSpreadsheet size={15} /> Import data from a CSV file</button>
+          </div>
+        </Popover>
+      )}
+      {importingTable && (
+        <ImportCsvDialog
+          newTable={{ baseId: base.id, onCreated: (id) => { createdTable.current = id; } }}
+          onDone={() => { void refresh(); }}
+          onClose={() => {
+            setImportingTable(false);
+            const id = createdTable.current;
+            createdTable.current = null;
+            void refresh().then(() => { if (id) nav(`/base/${baseId}/${id}`); });
+          }}
+        />
+      )}
       {error && <div className="error banner" onClick={() => setError(null)}>{error}</div>}
       {formsMode && <FormsPage baseId={baseId!} tables={tables} canEdit={role !== "commenter" && role !== "read"} />}
       {dataMode && tableId && tables.some((t) => t.id === tableId) && (
@@ -258,6 +320,7 @@ export function BasePage() {
         <Popover anchor={baseMenu} onClose={() => setBaseMenu(null)} minWidth={210}>
           <div className="menu">
             <button onClick={() => { setBaseMenu(null); renameBase(); }}><Pencil size={15} /> Rename base</button>
+            <button onClick={() => { setBaseMenu(null); setHooks(true); }}><Webhook size={15} /> Webhooks</button>
             {role === "owner" && (
               <>
                 <hr />
@@ -285,6 +348,7 @@ export function BasePage() {
             {tables.length > 1 && (
               <>
                 <hr />
+                <button onClick={() => { const t = tableMenu.table; setTableMenu(null); setPicked(new Set([t.id])); }}><CheckSquare size={15} /> Select several tables…</button>
                 <button className="danger" onClick={() => { const t = tableMenu.table; setTableMenu(null); deleteTable(t); }}>
                   <Trash2 size={15} /> Delete table
                 </button>

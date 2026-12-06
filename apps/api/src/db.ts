@@ -312,6 +312,33 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC)
   `,
+  /* 019 developer access: personal API tokens and outgoing webhooks */ `
+  CREATE TABLE api_tokens (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    prefix TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_used_at TIMESTAMPTZ
+  );
+  CREATE INDEX api_tokens_user_idx ON api_tokens (user_id);
+  CREATE TABLE webhooks (
+    id TEXT PRIMARY KEY,
+    base_id TEXT NOT NULL REFERENCES bases(id) ON DELETE CASCADE,
+    table_id TEXT REFERENCES tables(id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    active BOOLEAN NOT NULL DEFAULT true,
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_status INT,
+    last_error TEXT,
+    last_at TIMESTAMPTZ,
+    failures INT NOT NULL DEFAULT 0
+  );
+  CREATE INDEX webhooks_base_idx ON webhooks (base_id)
+  `,
 ];
 
 async function migrate(db: Db) {

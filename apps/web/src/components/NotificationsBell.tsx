@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AtSign, Bell, CheckCheck, UserPlus } from "lucide-react";
+import { AtSign, Bell, CheckCheck, Pencil, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
@@ -38,14 +38,14 @@ export function NotificationsBell() {
               {unread > 0 && <button className="link" onClick={markAll}><CheckCheck size={14} /> Mark all read</button>}
             </div>
             <div className="notif-list">
-              {list.length === 0 && <div className="notif-empty">Nothing yet. You'll see it here when someone @mentions you or adds you to a record.</div>}
+              {list.length === 0 && <div className="notif-empty">Nothing yet. You'll see it here when someone @mentions you, adds you to a record, or changes a record you're tagged on.</div>}
               {list.map((n) => (
                 <button key={n.id} className={"notif-item" + (n.read ? "" : " unread")} onClick={async () => {
                   setOpen(null);
                   if (!n.read) { await api.markNotificationsRead([n.id]).catch(() => undefined); void qc.invalidateQueries({ queryKey: ["notifications"] }); }
                   nav(n.link);
                 }}>
-                  <span className={"notif-icon " + n.kind}>{n.kind === "mention" ? <AtSign size={14} /> : <UserPlus size={14} />}</span>
+                  <span className={"notif-icon " + n.kind}>{n.kind === "mention" ? <AtSign size={14} /> : n.kind === "updated" ? <Pencil size={14} /> : <UserPlus size={14} />}</span>
                   <span className="notif-text">
                     <b>{n.title}</b>
                     {n.body && <span className="notif-body">{n.body}</span>}

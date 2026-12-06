@@ -1518,3 +1518,27 @@ a.btn { text-decoration: none; }
 .mention-menu small { color: var(--text-3); margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ce-row { flex-wrap: wrap; }
 .ce-palette { position: static; flex-basis: 100%; margin: 4px 0 6px 40px; grid-template-columns: repeat(10, 24px); width: max-content; box-shadow: var(--shadow-sm); }
+
+.tab-select-bar { display: inline-flex; align-items: center; gap: 8px; margin-left: 10px; font-size: 13px; }
+
+/* Timeline view */
+.timeline { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.tl-scroll { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--border); }
+.tl-inner { position: relative; min-height: 100%; }
+.tl-header { display: flex; position: sticky; top: 0; z-index: 3; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.tl-corner { position: sticky; left: 0; z-index: 4; background: var(--surface-2); border-right: 1px solid var(--border); flex: none; }
+.tl-axis { position: relative; flex: none; }
+.tl-month { position: absolute; top: 0; height: 24px; line-height: 24px; padding-left: 8px; font-size: 12px; font-weight: 600; color: var(--text-2); border-left: 1px solid var(--border); overflow: hidden; white-space: nowrap; }
+.tl-tick { position: absolute; top: 24px; height: 24px; line-height: 24px; padding-left: 4px; font-size: 11px; color: var(--text-3); border-left: 1px solid var(--border); text-align: left; font-variant-numeric: tabular-nums; }
+.tl-tick.weekend { background: rgba(0, 0, 0, .025); }
+.tl-body { position: relative; }
+.tl-row { display: flex; border-bottom: 1px solid var(--border); }
+.tl-name { position: sticky; left: 0; z-index: 2; flex: none; text-align: left; padding: 0 12px; background: var(--surface, #fff); border: none; border-right: 1px solid var(--border); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-name:hover { color: var(--accent); }
+.tl-lane { position: relative; flex: none; }
+.tl-bar { position: absolute; top: 6px; height: 24px; border-radius: 6px; padding: 0 8px; display: flex; align-items: center; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); font-size: 12px; font-weight: 500; overflow: hidden; touch-action: none; user-select: none; }
+.tl-bar.movable { cursor: grab; }
+.tl-bar.dragging { cursor: grabbing; box-shadow: 0 4px 12px rgba(0, 0, 0, .18); z-index: 1; }
+.tl-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.tl-handle { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize; background: rgba(0, 0, 0, .12); }
+.tl-today { position: absolute; bottom: 0; width: 2px; background: #ef4444; opacity: .7; pointer-events: none; z-index: 1; }

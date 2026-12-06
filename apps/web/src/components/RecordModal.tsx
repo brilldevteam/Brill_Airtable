@@ -1,3 +1,4 @@
+import { MentionTextarea } from "./MentionTextarea";
 import { COMPUTED_TYPES, FIELD_TYPE_LABELS, cellToText, type AttachmentInfo, type CellValue, type Field, type LinkLabels, type RecordRow } from "@brill/shared";
 import { useEffect, useState } from "react";
 import { Trash2, X, Lock } from "lucide-react";
@@ -147,7 +148,7 @@ function FieldInput({ field, value, labels, onSave }: { field: Field; value: Cel
     case "multipleSelect":
       return <div className="record-select"><SelectPicker field={field} value={value} onChange={onSave} /></div>;
     case "longText":
-      return <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />;
+      return <MentionTextarea value={text} onChange={setText} onBlur={commit} />;
     case "date":
       return field.options.includeTime ? (
         <input type="datetime-local" value={text ? toLocalInput(text) : ""} onChange={(e) => onSave(e.target.value ? new Date(e.target.value).toISOString() : null)} />

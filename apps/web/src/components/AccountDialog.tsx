@@ -1,6 +1,6 @@
 import type { User } from "@brill/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AtSign, KeyRound, MonitorSmartphone, UserRound } from "lucide-react";
+import { AtSign, Code2, KeyRound, MonitorSmartphone, Trash2, UserRound } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { initials } from "./AppBar";
@@ -135,10 +135,60 @@ export function AccountDialog({ user, onClose }: { user: User; onClose: () => vo
           {note("devices")}
         </div>
 
+        <ApiTokens />
+
         <div className="modal-actions">
           <button className="btn" onClick={onClose}>Close</button>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Personal API tokens: shown once when made, usable as "Authorization: Bearer …". */
+function ApiTokens() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["apiTokens"], queryFn: api.apiTokens });
+  const [name, setName] = useState("");
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const make = async (e: FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    try {
+      const r = await api.createApiToken(name.trim());
+      setFresh(r.token);
+      setName("");
+      await qc.invalidateQueries({ queryKey: ["apiTokens"] });
+    } catch (x) { setErr((x as Error).message); }
+  };
+  return (
+    <form className="acct-section" onSubmit={make}>
+      <div className="acct-title"><Code2 size={15} /> API tokens</div>
+      <p className="modal-sub" style={{ margin: 0 }}>
+        Connect Zapier, Make, n8n or your own scripts. A token can do what you can do. Send it as <code>Authorization: Bearer &lt;token&gt;</code>. See docs/API.md.
+      </p>
+      {fresh && (
+        <div className="acct-ok">
+          Copy your token now — it won't be shown again.
+          <div className="row" style={{ gap: 8, marginTop: 6 }}>
+            <input readOnly value={fresh} onFocus={(e) => e.currentTarget.select()} style={{ flex: 1, fontFamily: "monospace" }} />
+            <button type="button" className="btn" onClick={async () => { await navigator.clipboard.writeText(fresh).catch(() => undefined); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{copied ? "Copied" : "Copy"}</button>
+          </div>
+        </div>
+      )}
+      {(q.data?.tokens ?? []).map((t) => (
+        <div key={t.id} className="row" style={{ gap: 8, alignItems: "center" }}>
+          <span style={{ flex: 1 }}><b>{t.name}</b> <span className="muted small">{t.prefix}… · {t.lastUsedAt ? `used ${new Date(t.lastUsedAt).toLocaleDateString()}` : "never used"}</span></span>
+          <button type="button" className="btn sm danger" title="Revoke" onClick={async () => { await api.deleteApiToken(t.id); await qc.invalidateQueries({ queryKey: ["apiTokens"] }); }}><Trash2 size={14} /></button>
+        </div>
+      ))}
+      <div className="row" style={{ gap: 8 }}>
+        <input placeholder="Token name, e.g. Zapier" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} style={{ flex: 1 }} />
+        <button className="btn" disabled={!name.trim()}>Create token</button>
+      </div>
+      {err && <div className="error">{err}</div>}
+    </form>
   );
 }

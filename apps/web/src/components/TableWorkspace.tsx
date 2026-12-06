@@ -10,6 +10,7 @@ import { api, type FieldInput } from "../api";
 import { useDialogs } from "./Dialogs";
 import { FieldDialog } from "./FieldDialog";
 import { CalendarView } from "./CalendarView";
+import { TimelineView } from "./TimelineView";
 import { FormBuilderView } from "./FormBuilderView";
 import { GalleryView } from "./GalleryView";
 import { GridView } from "./GridView";
@@ -421,6 +422,8 @@ export function TableWorkspace({ baseId, tableId, tables, role, guest }: {
           <KanbanView ctx={ctx} />
         ) : view.type === "calendar" ? (
           <CalendarView ctx={ctx} />
+        ) : view.type === "timeline" ? (
+          <TimelineView ctx={ctx} />
         ) : view.type === "gallery" ? (
           <GalleryView ctx={ctx} />
         ) : view.type === "form" ? (

@@ -13,6 +13,7 @@ import { registerImportExport } from "./importExport";
 import { registerAirtableImport, type AirtableImportOptions } from "./airtableImport";
 import { registerBaseLogos } from "./baseLogos";
 import { registerNotifications } from "./notifications";
+import { registerDeveloper } from "./developer";
 import { registerMembers } from "./members";
 import { registerRealtime } from "./realtime";
 import { registerRoutes } from "./routes";
@@ -132,6 +133,7 @@ export function buildApp(db: Db, opts: AppOptions) {
     registerAirtableImport(app, db, files.saveFile, opts.airtable);
     registerBaseLogos(app, db, opts.filesDir);
     registerNotifications(app, db, { mailer, appUrl });
+    registerDeveloper(app, db, { allowLoopbackWebhooks: opts.allowLoopbackWebhooks });
   });
   if (opts.devMail && mailer.outbox) {
     const outbox = mailer.outbox;

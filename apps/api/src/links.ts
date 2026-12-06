@@ -15,7 +15,7 @@ import {
 } from "@brill/shared";
 import type { Db } from "./db";
 import { HttpError } from "./errors";
-import { addNotifications } from "./notifications";
+import { addNotifications, mentionedInText } from "./notifications";
 
 /**
  * Linked records & computed fields engine.
@@ -291,6 +291,8 @@ export async function writeCells(
 ): Promise<void> {
   const fields = await schema.fields(tableId);
   const byId = new Map(fields.map((f) => [f.id, f]));
+  let baseId: string | null = null;
+  const baseIdOf = async () => baseId ??= (await db.one<{ base_id: string }>(`SELECT base_id FROM tables WHERE id=$1`, [tableId]))?.base_id ?? "";
   const row = await db.one<{ cells: Cells }>(`SELECT cells FROM records WHERE id=$1 FOR UPDATE`, [recordId]);
   const before = row?.cells ?? {};
   let after = before;
@@ -316,6 +318,36 @@ export async function writeCells(
     const was = new Set(ids(before[fid]));
     const added = ids(after[fid]).filter((id) => !was.has(id));
     if (added.length) await addNotifications(db, added, { kind: "assigned", tableId, recordId, actorId: userId, data: { field: f.name } });
+  }
+
+  // @Name typed in a long-text cell notifies that person (only names newly added).
+  for (const fid of changed) {
+    const f = byId.get(fid);
+    if (f?.type !== "longText") continue;
+    const now = typeof after[fid] === "string" ? (after[fid] as string) : "";
+    const was = new Set(await mentionedInText(db, await baseIdOf(), typeof before[fid] === "string" ? (before[fid] as string) : ""));
+    const added = (await mentionedInText(db, await baseIdOf(), now)).filter((id) => !was.has(id));
+    if (added.length) await addNotifications(db, added, { kind: "mention", tableId, recordId, actorId: userId, data: { comment: now.slice(0, 300), field: f.name } });
+  }
+  // People tagged on the record (notifying person fields, e.g. a client) hear about later edits.
+  if (history === "update") {
+    const people = new Set<string>();
+    for (const f of fields) {
+      if (f.type !== "user" || !f.options.notify) continue;
+      const v = after[f.id];
+      for (const id of Array.isArray(v) ? v.map(String) : v ? [String(v)] : []) people.add(id);
+    }
+    // Changing who is tagged is not an "update" of the record itself.
+    const names = [...changed].filter((id) => byId.get(id)?.type !== "user").map((id) => byId.get(id)?.name).filter(Boolean).slice(0, 4).join(", ");
+    // Not for people who were only just added (they got "assigned").
+    for (const fid of changed) {
+      const f = byId.get(fid);
+      if (f?.type !== "user") continue;
+      const ids = (v: unknown) => (Array.isArray(v) ? v.map(String) : v ? [String(v)] : []);
+      const was = new Set(ids(before[fid]));
+      for (const id of ids(after[fid])) if (!was.has(id)) people.delete(id);
+    }
+    if (people.size && names) await addNotifications(db, [...people], { kind: "updated", tableId, recordId, actorId: userId, data: { fields: names } });
   }
 
   // LAST_MODIFIED_TIME() formulas depend on any edit.

@@ -191,7 +191,7 @@ function mergeCells(current: Record<string, CellValue>, patch: Record<string, Ce
   return next;
 }
 
-async function createTable(db: Db, baseId: string, name: string, userId: string): Promise<Table> {
+async function createTable(db: Db, baseId: string, name: string, userId: string, blank = false): Promise<Table> {
   const pos = await db.one<{ n: number }>(`SELECT COALESCE(MAX(position)+1,0)::int AS n FROM tables WHERE base_id=$1`, [baseId]);
   const tableId = newId("tbl");
   const nameFieldId = newId("fld");
@@ -203,12 +203,13 @@ async function createTable(db: Db, baseId: string, name: string, userId: string)
     [newId("fld"), "Notes", "longText", {}],
     [newId("fld"), "Status", "singleSelect", buildOptions("singleSelect", { choices: [{ name: "Todo" }, { name: "In progress" }, { name: "Done" }] })],
   ];
-  for (const [i, [id, fname, type, options]] of defaults.entries()) {
+  // blank (used by "Import table"): just the primary field, no sample records.
+  for (const [i, [id, fname, type, options]] of (blank ? defaults.slice(0, 1) : defaults).entries()) {
     await db.query(`INSERT INTO fields (id, table_id, name, type, options, position) VALUES ($1,$2,$3,$4,$5,$6)`, [
       id, tableId, fname, type, options, i,
     ]);
   }
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < (blank ? 0 : 3); i++) {
     await db.query(`INSERT INTO records (id, table_id, cells, created_by, updated_by) VALUES ($1,$2,'{}',$3,$3)`, [
       newId("rec"), tableId, userId,
     ]);
@@ -358,9 +359,9 @@ export function registerRoutes(app: FastifyInstance, db: Db) {
   app.post("/api/bases/:baseId/tables", async (req) => {
     const user = requireUser(req);
     const { baseId } = req.params as { baseId: string };
-    const body = z.object({ name: nameSchema }).parse(req.body);
+    const body = z.object({ name: nameSchema, blank: z.boolean().optional() }).parse(req.body);
     await baseAccess(db, user.id, baseId, "creator");
-    const table = await db.tx((t) => createTable(t, baseId, body.name, user.id));
+    const table = await db.tx((t) => createTable(t, baseId, body.name, user.id, body.blank));
     return { table };
   });
 
@@ -446,6 +447,15 @@ export function registerRoutes(app: FastifyInstance, db: Db) {
       config = {
         ...config,
         dateFieldId: (tableFields.find((f) => f.type === "date") ?? tableFields.find((f) => isDateLike(f)))?.id ?? null,
+        colorFieldId: config.colorFieldId ?? tableFields.find((f) => f.type === "singleSelect")?.id ?? null,
+      };
+    }
+    if (body.type === "timeline" && !config.dateFieldId) {
+      const dates = tableFields.filter((f) => f.type === "date");
+      config = {
+        ...config,
+        dateFieldId: (dates[0] ?? tableFields.find((f) => isDateLike(f)))?.id ?? null,
+        endDateFieldId: dates[1]?.id ?? null,
         colorFieldId: config.colorFieldId ?? tableFields.find((f) => f.type === "singleSelect")?.id ?? null,
       };
     }

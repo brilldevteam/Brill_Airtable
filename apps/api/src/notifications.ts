@@ -10,11 +10,12 @@ import { layout, type Mailer } from "./mail";
  * In-app notifications (the bell), also sent by email:
  *  - "mention":  someone @mentioned you in a record's comments
  *  - "assigned": you were added to a person field that notifies (e.g. Assignee)
+ *  - "updated":  a record you're tagged on (in a notifying person field, e.g. a client) changed
  * Rows are written in the same transaction as the change that caused them; a small background
  * loop emails what hasn't been emailed yet, so a slow mail provider never slows an edit down.
  */
 
-export type NotificationKind = "mention" | "assigned";
+export type NotificationKind = "mention" | "assigned" | "updated";
 
 /** Queue notifications for people (never for the person who did it). */
 export async function addNotifications(
@@ -26,6 +27,11 @@ export async function addNotifications(
   const t = await db.one<{ base_id: string }>(`SELECT base_id FROM tables WHERE id=$1`, [n.tableId]);
   if (!t) return;
   for (const userId of to) {
+    // One unread "updated" per person per record — a burst of edits isn't a burst of alerts.
+    if (n.kind === "updated") {
+      const dup = await db.one(`SELECT 1 FROM notifications WHERE user_id=$1 AND record_id=$2 AND kind='updated' AND read_at IS NULL`, [userId, n.recordId]);
+      if (dup) continue;
+    }
     // Only people who can open the base (workspace members or invited to it, e.g. clients).
     const ok = await db.one(
       `SELECT 1 FROM bases b WHERE b.id=$2 AND (
@@ -45,6 +51,33 @@ export async function addNotifications(
 export function mentionedIds(body: string): string[] {
   return [...body.matchAll(/@\[[^\]\n]{1,100}\]\((usr[A-Za-z0-9]{6,30})\)/g)].map((m) => m[1]);
 }
+/**
+ * People @mentioned by name ("@Quinn QA") in plain text, e.g. a long-text cell.
+ * Only names of people who can open the base count; the longest name wins ("@Ann Lee" over "@Ann").
+ */
+export async function mentionedInText(db: Db, baseId: string, text: string): Promise<string[]> {
+  if (!text.includes("@")) return [];
+  const people = await db.query<{ id: string; name: string }>(
+    `SELECT u.id, u.name FROM users u JOIN bases b ON b.id = $1
+     WHERE EXISTS (SELECT 1 FROM workspace_members m WHERE m.workspace_id = b.workspace_id AND m.user_id = u.id)
+        OR EXISTS (SELECT 1 FROM base_members bm WHERE bm.base_id = b.id AND bm.user_id = u.id)`,
+    [baseId],
+  );
+  const lower = text.toLowerCase();
+  const found = new Set<string>();
+  for (const p of people.sort((a, b) => b.name.length - a.name.length)) {
+    const needle = "@" + p.name.toLowerCase();
+    let i = lower.indexOf(needle);
+    while (i !== -1) {
+      const before = i === 0 ? " " : lower[i - 1];
+      const after = lower[i + needle.length] ?? " ";
+      if (/\s|[(\[{>"']/.test(before) && !/[\p{L}\p{N}]/u.test(after)) { found.add(p.id); break; }
+      i = lower.indexOf(needle, i + 1);
+    }
+  }
+  return [...found];
+}
+
 /** The comment as plain text, mentions shown as "@Name". */
 export const plainComment = (body: string) => body.replace(/@\[([^\]\n]{1,100})\]\(usr[A-Za-z0-9]{6,30}\)/g, "@$1");
 
@@ -60,8 +93,11 @@ const SELECT = `SELECT n.id, n.kind, n.data, n.created_at, n.read_at, n.base_id,
 function describe(r: Row) {
   const who = r.actor_name ?? "Someone";
   const rec = r.record_name || "a record";
-  const title = r.kind === "mention" ? `${who} mentioned you on “${rec}”` : `${who} added you to “${rec}”`;
-  const body = r.kind === "mention" ? plainComment(r.data.comment ?? "") : `${r.data.field ?? "A person field"} · ${r.table_name}`;
+  const title = r.kind === "mention" ? `${who} mentioned you on “${rec}”`
+    : r.kind === "updated" ? `${who} updated “${rec}”` : `${who} added you to “${rec}”`;
+  const body = r.kind === "mention" ? plainComment(r.data.comment ?? "")
+    : r.kind === "updated" ? `Changed: ${r.data.fields ?? "this record"} · ${r.table_name}`
+    : `${r.data.field ?? "A person field"} · ${r.table_name}`;
   return { title, body };
 }
 const linkOf = (r: Pick<Row, "base_id" | "table_id" | "record_id">) => `/base/${r.base_id}/${r.table_id}?record=${r.record_id}`;
@@ -110,7 +146,7 @@ export function registerNotifications(app: FastifyInstance, db: Db, opts: { mail
           to: r.email,
           subject: title,
           ...layout(title, [body, `In ${r.base_name} › ${r.table_name}.`].filter(Boolean), { label: "Open the record", url },
-            "You're getting this because someone mentioned you or added you to a record in Brill Tables."),
+            "You're getting this because you were mentioned on, or tagged in, a record in Brill Tables."),
         }).catch((e) => app.log.warn(e, "notification email failed"));
       }
     } catch (e) {

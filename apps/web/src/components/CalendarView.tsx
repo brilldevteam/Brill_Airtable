@@ -9,10 +9,10 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MAX_CHIPS = 3;
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const keyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const keyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /** Local calendar day of a stored date ("YYYY-MM-DD" stays as is; full ISO uses local time). */
-function dayKey(v: CellValue): string | null {
+export function dayKey(v: CellValue): string | null {
   if (typeof v !== "string" || !v) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
   const d = new Date(v);
@@ -20,7 +20,7 @@ function dayKey(v: CellValue): string | null {
 }
 
 /** Move a stored date to another day, keeping its time of day. */
-function moveToDay(v: CellValue, day: string, includeTime: boolean): string {
+export function moveToDay(v: CellValue, day: string, includeTime: boolean): string {
   if (!includeTime) return day;
   const [y, m, d] = day.split("-").map(Number);
   const old = typeof v === "string" && v.includes("T") ? new Date(v) : null;

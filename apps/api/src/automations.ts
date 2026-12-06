@@ -298,7 +298,7 @@ export class AutomationEngine {
 }
 
 /** POST JSON to an outside address — never to private or local networks; no redirects; 10 s limit. */
-function postJson(url: string, body: unknown, allowLoopback: boolean): Promise<number> {
+export function postJson(url: string, body: unknown, allowLoopback: boolean, extraHeaders: Record<string, string> = {}): Promise<number> {
   return new Promise((resolve, reject) => {
     let u: URL;
     try { u = new URL(url); } catch { return reject(new Error("That webhook URL isn't valid")); }
@@ -309,7 +309,7 @@ function postJson(url: string, body: unknown, allowLoopback: boolean): Promise<n
       method: "POST",
       lookup: makeLookup(allowLoopback) as any,
       timeout: 10_000,
-      headers: { "content-type": "application/json", "content-length": data.length, "user-agent": "BrillTables-Automations/1.0" },
+      headers: { "content-type": "application/json", "content-length": data.length, "user-agent": "BrillTables-Automations/1.0", ...extraHeaders },
     }, (res) => {
       res.resume();
       resolve(res.statusCode ?? 0);

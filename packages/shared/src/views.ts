@@ -2,7 +2,7 @@ import { z } from "zod";
 import { effectiveType, type Field, type FieldType } from "./fields";
 import { SUMMARY_KINDS } from "./summary";
 
-export const VIEW_TYPES = ["grid", "kanban", "calendar", "gallery", "form"] as const;
+export const VIEW_TYPES = ["grid", "kanban", "calendar", "timeline", "gallery", "form"] as const;
 export type ViewType = (typeof VIEW_TYPES)[number];
 
 // ---------- operators per field type ----------
@@ -110,7 +110,9 @@ export const viewConfigSchema = z.object({
   stackFieldId: z.string().nullable().default(null),
   /** Calendar: the date field records are placed by (a date field or a date formula). */
   dateFieldId: z.string().nullable().default(null),
-  /** Calendar: optional single select whose option colours tint the events. */
+  /** Timeline: optional end date; records without one show as a single day. */
+  endDateFieldId: z.string().nullable().default(null),
+  /** Calendar/Timeline: optional single select whose option colours tint the events. */
   colorFieldId: z.string().nullable().default(null),
   /** Gallery: attachment field used for card covers. */
   coverFieldId: z.string().nullable().default(null),

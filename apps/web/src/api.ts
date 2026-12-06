@@ -30,7 +30,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 
 export interface DevEmail { id: number; to: string; subject: string; text: string; html: string; sentAt: string }
 export interface AppNotification {
-  id: string; kind: "mention" | "assigned"; title: string; body: string; baseName: string; link: string; read: boolean; createdAt: string;
+  id: string; kind: "mention" | "assigned" | "updated"; title: string; body: string; baseName: string; link: string; read: boolean; createdAt: string;
 }
 export interface ImportJob {
   id: string;
@@ -93,6 +93,10 @@ export interface BaseSharing {
   guests: Member[];
   invites: (PendingInvite & { scope: "base" | "workspace" })[];
 }
+export interface WebhookInfo {
+  id: string; baseId: string; tableId: string | null; url: string; secret: string; active: boolean;
+  lastStatus: number | null; lastError: string | null; lastAt: string | null;
+}
 export interface FieldInput {
   name?: string;
   type?: FieldType;
@@ -135,6 +139,14 @@ export const api = {
     return data as { logo: string };
   },
   notifications: () => call<{ unread: number; notifications: AppNotification[] }>("GET", "/api/notifications"),
+  apiTokens: () => call<{ tokens: { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null }[] }>("GET", "/api/tokens"),
+  createApiToken: (name: string) => call<{ id: string; name: string; token: string }>("POST", "/api/tokens", { name }),
+  deleteApiToken: (id: string) => call("DELETE", `/api/tokens/${id}`),
+  webhooks: (baseId: string) => call<{ webhooks: WebhookInfo[] }>("GET", `/api/bases/${baseId}/webhooks`),
+  createWebhook: (baseId: string, url: string, tableId: string | null) => call<{ webhook: WebhookInfo }>("POST", `/api/bases/${baseId}/webhooks`, { url, tableId }),
+  setWebhookActive: (id: string, active: boolean) => call("PATCH", `/api/webhooks/${id}`, { active }),
+  deleteWebhook: (id: string) => call("DELETE", `/api/webhooks/${id}`),
+  testWebhook: (id: string) => call<{ ok: boolean; status: number | null; error: string | null }>("POST", `/api/webhooks/${id}/test`, {}),
   markNotificationsRead: (ids?: string[]) => call<{ ok: true }>("POST", "/api/notifications/read", ids ? { ids } : {}),
   baseOpened: (id: string) => call<{ ok: true }>("POST", `/api/bases/${id}/opened`, {}),
   starBase: (id: string, starred: boolean) => call<{ ok: true }>("PUT", `/api/bases/${id}/star`, { starred }),
@@ -198,7 +210,7 @@ export const api = {
   deleteRecordComment: (id: string) => call("DELETE", `/api/record-comments/${id}`),
   recordHistory: (recordId: string) =>
     call<{ entries: HistoryEntry[]; labels: Record<string, string> }>("GET", `/api/records/${recordId}/history`),
-  createTable: (baseId: string, name: string) => call<{ table: Table }>("POST", `/api/bases/${baseId}/tables`, { name }),
+  createTable: (baseId: string, name: string, blank = false) => call<{ table: Table }>("POST", `/api/bases/${baseId}/tables`, { name, blank }),
   renameTable: (id: string, name: string) => call("PATCH", `/api/tables/${id}`, { name }),
   deleteTable: (id: string) => call("DELETE", `/api/tables/${id}`),
 

@@ -1,14 +1,15 @@
 import type { View, ViewType } from "@brill/shared";
-import { CalendarDays, ClipboardList, Copy, Kanban, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Sheet, Trash2 } from "lucide-react";
+import { CalendarDays, ChartGantt, ClipboardList, Copy, Kanban, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Sheet, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useDialogs } from "./Dialogs";
 import { Popover, anchorOf, type Anchor } from "./Popover";
 
-const VIEW_LABEL: Record<ViewType, string> = { grid: "Grid", kanban: "Kanban", calendar: "Calendar", gallery: "Gallery", form: "Form" };
+const VIEW_LABEL: Record<ViewType, string> = { grid: "Grid", kanban: "Kanban", calendar: "Calendar", timeline: "Timeline", gallery: "Gallery", form: "Form" };
 const VIEW_HINT: Record<ViewType, string> = {
   grid: "Spreadsheet rows",
   kanban: "Cards by status",
   calendar: "Records by date",
+  timeline: "Start to end bars",
   gallery: "Image cards",
   form: "Collect responses",
 };
@@ -17,6 +18,7 @@ export function ViewIcon({ type, size = 16 }: { type: ViewType; size?: number })
   switch (type) {
     case "kanban": return <Kanban size={size} className="view-icon vi-kanban" />;
     case "calendar": return <CalendarDays size={size} className="view-icon vi-calendar" />;
+    case "timeline": return <ChartGantt size={size} className="view-icon vi-calendar" />;
     case "gallery": return <LayoutGrid size={size} className="view-icon vi-gallery" />;
     case "form": return <ClipboardList size={size} className="view-icon vi-form" />;
     default: return <Sheet size={size} className="view-icon vi-grid" />;
@@ -95,7 +97,7 @@ export function ViewSidebar({ canEdit, views, currentId, onSelect, onCreate, onR
         <Popover anchor={creating} onClose={() => setCreating(null)} minWidth={240}>
           <div className="menu vs-create-menu">
             <div className="menu-label">Create a view</div>
-            {(["grid", "kanban", "calendar", "gallery", "form"] as ViewType[]).map((t) => (
+            {(["grid", "kanban", "calendar", "timeline", "gallery", "form"] as ViewType[]).map((t) => (
               <button key={t} onClick={() => { setCreating(null); void create(t); }}>
                 <ViewIcon type={t} size={16} />
                 <span className="vc-text"><b>{VIEW_LABEL[t]}</b><small>{VIEW_HINT[t]}</small></span>

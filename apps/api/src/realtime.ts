@@ -22,6 +22,8 @@ export interface ChangeEvent {
   /** Browser tab that made the change (it already shows it, so it ignores its own events). */
   clientId?: string;
   userId: string;
+  /** What kind of request it was (webhooks say "records.created" / "updated" / "deleted"). */
+  verb?: "created" | "updated" | "deleted";
 }
 
 export const bus = new EventEmitter();
@@ -70,8 +72,10 @@ export function registerRealtime(app: FastifyInstance, db: Db) {
     const t = req.changeTarget;
     if (!t || reply.statusCode >= 400 || !req.user) return;
     const header = req.headers["x-client-id"];
-    const event: ChangeEvent = { ...t, userId: req.user.id, clientId: typeof header === "string" ? header.slice(0, 64) : undefined };
+    const verb = req.method === "POST" ? "created" : req.method === "DELETE" ? "deleted" : "updated";
+    const event: ChangeEvent = { ...t, userId: req.user.id, verb, clientId: typeof header === "string" ? header.slice(0, 64) : undefined };
     bus.emit(`base:${t.baseId}`, event);
+    bus.emit("change", event);
   });
 
   /** The event stream for one base. */
