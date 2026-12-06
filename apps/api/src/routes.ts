@@ -159,7 +159,7 @@ export async function prepareCells(t: Db, tableId: string, input: Record<string,
 }
 
 /** Cells may be keyed by field id or name; give the ids. */
-async function fieldIdsOf(db: Db, tableId: string, keys: string[]): Promise<string[]> {
+export async function fieldIdsOf(db: Db, tableId: string, keys: string[]): Promise<string[]> {
   const fields = await loadFields(db, tableId);
   return keys.map((k) => fields.find((f) => f.id === k || f.name === k)?.id).filter((x): x is string => !!x);
 }

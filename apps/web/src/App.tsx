@@ -50,6 +50,8 @@ function SignedInApp() {
       <Route path="/base/:baseId/dash" element={<BasePage />} />
       <Route path="/base/:baseId/forms" element={<BasePage />} />
       <Route path="/base/:baseId/dash/:dashId" element={<BasePage />} />
+      <Route path="/base/:baseId/ifc" element={<BasePage />} />
+      <Route path="/base/:baseId/ifc/:ifcId" element={<BasePage />} />
       <Route path="/base/:baseId/:tableId" element={<BasePage />} />
       <Route path="/base/:baseId/:tableId/:viewId" element={<BasePage />} />
       <Route path="*" element={<Navigate to="/" replace />} />

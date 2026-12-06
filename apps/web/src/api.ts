@@ -1,6 +1,6 @@
 import type {
   Action, Automation, AutomationRun, Trigger, Dashboard, Widget, WidgetData,
-  AttachmentInfo, EditAccess, Base, Field, FieldOptions, FieldType, RecordRow, Table, TableDetail, User, View, ViewConfig, ViewRecords, ViewType,
+  AttachmentInfo, InterfaceConfig, InterfaceData, InterfacePage, EditAccess, Base, Field, FieldOptions, FieldType, RecordRow, Table, TableDetail, User, View, ViewConfig, ViewRecords, ViewType,
 } from "@brill/shared";
 
 export class ApiError extends Error {
@@ -146,6 +146,13 @@ export const api = {
   apiTokens: () => call<{ tokens: { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null }[] }>("GET", "/api/tokens"),
   createApiToken: (name: string) => call<{ id: string; name: string; token: string }>("POST", "/api/tokens", { name }),
   deleteApiToken: (id: string) => call("DELETE", `/api/tokens/${id}`),
+  interfaces: (baseId: string) => call<{ interfaces: InterfacePage[] }>("GET", `/api/bases/${baseId}/interfaces`),
+  createInterface: (baseId: string, name: string) => call<{ interface: InterfacePage }>("POST", `/api/bases/${baseId}/interfaces`, { name }),
+  updateInterface: (id: string, patch: { name?: string; published?: boolean; config?: InterfaceConfig }) => call<{ interface: InterfacePage }>("PATCH", `/api/interfaces/${id}`, patch),
+  deleteInterface: (id: string) => call("DELETE", `/api/interfaces/${id}`),
+  interfaceData: (id: string) => call<InterfaceData>("GET", `/api/interfaces/${id}/data`),
+  interfaceSave: (id: string, recordId: string, cells: Record<string, unknown>) => call<{ record: RecordRow }>("PATCH", `/api/interfaces/${id}/records/${recordId}`, { cells }),
+  interfaceAdd: (id: string, cells: Record<string, unknown> = {}) => call<{ id: string }>("POST", `/api/interfaces/${id}/records`, { cells }),
   portal: (baseId: string) => call<PortalConfig>("GET", `/api/bases/${baseId}/portal`),
   setPortal: (baseId: string, enabled: boolean, tables: Record<string, string | null>) => call("PUT", `/api/bases/${baseId}/portal`, { enabled, tables }),
   webhooks: (baseId: string) => call<{ webhooks: WebhookInfo[] }>("GET", `/api/bases/${baseId}/webhooks`),

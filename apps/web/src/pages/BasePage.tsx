@@ -1,6 +1,6 @@
 import type { Table } from "@brill/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CheckSquare, ChevronDown, FileSpreadsheet, LayoutDashboard, Webhook, UserCheck, Pencil, Plus, Sheet, Square, Trash2, Users, X } from "lucide-react";
+import { Check, CheckSquare, ChevronDown, FileSpreadsheet, LayoutDashboard, LayoutPanelLeft, Webhook, UserCheck, Pencil, Plus, Sheet, Square, Trash2, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
@@ -10,6 +10,7 @@ import { useDialogs } from "../components/Dialogs";
 import { Popover, anchorOf, type Anchor } from "../components/Popover";
 import { ShareDialog } from "../components/ShareDialog";
 import { AutomationsPanel } from "../components/AutomationsPanel";
+import { InterfaceView } from "../components/InterfaceView";
 import { DashboardView, NewDashboardDialog, useDashboards } from "../components/DashboardView";
 import type { Dashboard } from "@brill/shared";
 import { TableWorkspace } from "../components/TableWorkspace";
@@ -23,16 +24,19 @@ import { ImportCsvDialog } from "../components/ImportCsvDialog";
 const RECORD_ACCESS_LABEL = { all: "Everyone who can edit", team: "Workspace team only", creators: "Creators and owners only" } as const;
 
 export function BasePage() {
-  const { baseId, tableId, dashId } = useParams();
+  const { baseId, tableId, dashId, ifcId } = useParams();
   const pathname = useLocation().pathname;
   const dashMode = pathname.startsWith(`/base/${baseId}/dash`);
   const formsMode = pathname === `/base/${baseId}/forms`;
-  const dataMode = !dashMode && !formsMode;
+  const ifcMode = pathname.startsWith(`/base/${baseId}/ifc`);
+  const dataMode = !dashMode && !formsMode && !ifcMode;
   const q = useQuery({ queryKey: ["base", baseId], queryFn: () => api.base(baseId!) });
   // Client portal: people invited to just this base only get their tables and records.
   const portalGuest = !!q.data?.portal && !!q.data?.guest;
   const dashQ = useDashboards(baseId!, !!q.data && !portalGuest);
   const dashboards = dashQ.data?.dashboards ?? [];
+  const ifcQ = useQuery({ queryKey: ["interfaces", baseId], queryFn: () => api.interfaces(baseId!), enabled: !!q.data });
+  const interfaces = ifcQ.data?.interfaces ?? [];
   const [dashMenu, setDashMenu] = useState<{ dash: Dashboard; anchor: Anchor } | null>(null);
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -68,6 +72,9 @@ export function BasePage() {
   }, [tableId, lastKey]);
   const remembered = (() => { try { return localStorage.getItem(lastKey); } catch { return null; } })();
   const dataTableId = tables.find((t) => t.id === remembered)?.id ?? tables[0]?.id;
+  useEffect(() => {
+    if (ifcMode && !ifcId && interfaces[0]) nav(`/base/${baseId}/ifc/${interfaces[0].id}`, { replace: true });
+  }, [ifcMode, ifcId, interfaces.length]);
   // On the dashboards side, open the first dashboard if none is chosen.
   useEffect(() => {
     if (dashMode && !dashId && dashboards[0]) nav(`/base/${baseId}/dash/${dashboards[0].id}`, { replace: true });
@@ -164,6 +171,7 @@ export function BasePage() {
         <nav className="base-nav" aria-label="Base sections">
           <Link className={dataMode ? "on" : ""} to={`/base/${baseId}/${dataTableId ?? ""}`}>Data</Link>
           {canDesign && !guest && <button className={automating ? "on" : ""} onClick={() => setAutomating(true)}>Automations</button>}
+          {(!portalGuest || interfaces.length > 0) && <Link className={ifcMode ? "on" : ""} to={`/base/${baseId}/ifc`}>Interfaces</Link>}
           {!portalGuest && <Link className={dashMode ? "on" : ""} to={`/base/${baseId}/dash`}>Dashboards</Link>}
           {!portalGuest && <Link className={formsMode ? "on" : ""} to={`/base/${baseId}/forms`}>Forms</Link>}
         </nav>
@@ -193,6 +201,25 @@ export function BasePage() {
             )}
           </Link>
         ))}
+        {ifcMode && interfaces.map((x) => (
+          <Link key={x.id} to={`/base/${baseId}/ifc/${x.id}`} className={"tab" + (x.id === ifcId ? " active" : "")}>
+            <LayoutPanelLeft size={15} />{x.name}
+            {x.id === ifcId && canDesign && (
+              <span className="tab-menu" role="button" title="Delete interface"
+                onClick={async (e) => {
+                  e.preventDefault(); e.stopPropagation();
+                  const ok = await dialogs.confirm({ title: `Delete “${x.name}”?`, message: "Only the interface is deleted — your records stay as they are.", confirmText: "Delete interface", danger: true });
+                  if (ok) run(async () => { await api.deleteInterface(x.id); await qc.invalidateQueries({ queryKey: ["interfaces", baseId] }); nav(`/base/${baseId}/ifc`); });
+                }}><Trash2 size={13} /></span>
+            )}
+          </Link>
+        ))}
+        {ifcMode && canDesign && !guest && (
+          <button className="tab add" onClick={async () => {
+            const name = await dialogs.prompt({ title: "New interface", label: "Name", defaultValue: "Client view" });
+            if (name) run(async () => { const { interface: i } = await api.createInterface(baseId!, name); await qc.invalidateQueries({ queryKey: ["interfaces", baseId] }); nav(`/base/${baseId}/ifc/${i.id}`); });
+          }}><Plus size={15} /> New interface</button>
+        )}
         {dashMode && canDesign && (
           <button className="tab add" onClick={addDashboard}><Plus size={15} /> New dashboard</button>
         )}
@@ -268,6 +295,20 @@ export function BasePage() {
       {dataMode && tableId && tables.some((t) => t.id === tableId) && (
         <TableWorkspace key={tableId} baseId={baseId!} tableId={tableId} tables={tables} role={role} guest={guest} />
       )}
+      {ifcMode && (() => {
+        const x = interfaces.find((i) => i.id === ifcId);
+        if (ifcQ.isLoading) return <div className="center"><div className="spinner" /></div>;
+        if (!x) {
+          return (
+            <div className="dash-empty" style={{ marginTop: 60 }}>
+              <LayoutPanelLeft size={26} />
+              <strong>No interfaces yet</strong>
+              <span>An interface is a simple page over one table — pick the fields people see and change, then publish it to your clients.</span>
+            </div>
+          );
+        }
+        return <InterfaceView key={x.id} page={x} tables={tables} canDesign={canDesign && !guest} />;
+      })()}
       {dashMode && (() => {
         const d = dashboards.find((x) => x.id === dashId);
         if (dashQ.isLoading) return <div className="center"><div className="spinner" /></div>;

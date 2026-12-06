@@ -31,6 +31,7 @@ const ALLOW = new Set([
   "POST /api/tables/:tableId/records", "PATCH /api/records/:recordId", "DELETE /api/records/:recordId",
   "GET /api/records/:recordId/comments", "POST /api/records/:recordId/comments", "DELETE /api/record-comments/:commentId",
   "GET /api/records/:recordId/history",
+  "GET /api/bases/:baseId/interfaces", "GET /api/interfaces/:id/data", "PATCH /api/interfaces/:id/records/:recordId", "POST /api/interfaces/:id/records",
   "POST /api/tables/:tableId/attachments", "GET /api/attachments/:id/:name",
 ]);
 
@@ -71,6 +72,7 @@ export function registerPortal(app: FastifyInstance, db: Db) {
       tableId = (await one(`SELECT table_id FROM fields WHERE id=$1`, [p.fieldId]))?.table_id;
     } else if (p.id) {
       if (url.startsWith("/api/attachments")) tableId = (await one(`SELECT table_id FROM attachments WHERE id=$1`, [p.id]))?.table_id;
+      else if (url.startsWith("/api/interfaces")) baseId = (await one(`SELECT base_id FROM interfaces WHERE id=$1`, [p.id]))?.base_id;
       else if (url.startsWith("/api/dashboards")) baseId = (await one(`SELECT base_id FROM dashboards WHERE id=$1`, [p.id]))?.base_id;
       else if (url.startsWith("/api/automations")) baseId = (await one(`SELECT base_id FROM automations WHERE id=$1`, [p.id]))?.base_id;
       else if (url.startsWith("/api/webhooks")) baseId = (await one(`SELECT base_id FROM webhooks WHERE id=$1`, [p.id]))?.base_id;

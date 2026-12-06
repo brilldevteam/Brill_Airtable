@@ -27,10 +27,12 @@ interface Props {
   canComment: boolean;
   /** All fields of the table (history may mention hidden ones). */
   allFields: Field[];
+  /** Show comments and history (off in interfaces, where history could name fields the page hides). */
+  activity?: boolean;
 }
 
 /** Expanded record: every field as a form input. Each field saves when you leave it. */
-export function RecordModal({ record, fields, primaryFieldId, labels, files, tableId, addFiles, onSave, onDelete, onClose, canEdit, canEditField, canDelete, canComment, allFields }: Props) {
+export function RecordModal({ record, fields, primaryFieldId, labels, files, tableId, addFiles, onSave, onDelete, onClose, canEdit, canEditField, canDelete, canComment, allFields, activity = true }: Props) {
   const primary = fields.find((f) => f.id === primaryFieldId);
   const title = primary ? cellToText(primary, record.cells[primary.id] ?? null) : "";
   const dialogs = useDialogs();
@@ -43,7 +45,7 @@ export function RecordModal({ record, fields, primaryFieldId, labels, files, tab
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal record-modal with-activity">
+      <div className={"modal record-modal" + (activity ? " with-activity" : "")}>
         <div className="record-main">
         <div className="record-head">
           <h3>{title || "Unnamed record"}</h3>
@@ -85,7 +87,7 @@ export function RecordModal({ record, fields, primaryFieldId, labels, files, tab
         </div>
         <div className="record-foot">Created {new Date(record.createdAt).toLocaleString()} · Last modified {new Date(record.updatedAt).toLocaleString()}</div>
         </div>
-        <ActivityPanel recordId={record.id} fields={allFields} canComment={canComment} />
+        {activity && <ActivityPanel recordId={record.id} fields={allFields} canComment={canComment} />}
       </div>
     </div>
   );

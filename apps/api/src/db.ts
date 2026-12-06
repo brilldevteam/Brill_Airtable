@@ -343,6 +343,20 @@ const MIGRATIONS: string[] = [
   ALTER TABLE bases ADD COLUMN portal BOOLEAN NOT NULL DEFAULT false;
   ALTER TABLE tables ADD COLUMN portal_field_id TEXT
   `,
+  /* 021 interfaces: pages designed over a table, published to clients */ `
+  CREATE TABLE interfaces (
+    id TEXT PRIMARY KEY,
+    base_id TEXT NOT NULL REFERENCES bases(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    published BOOLEAN NOT NULL DEFAULT false,
+    config JSONB NOT NULL DEFAULT '{}',
+    position INT NOT NULL DEFAULT 0,
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX interfaces_base_idx ON interfaces (base_id, position)
+  `,
 ];
 
 async function migrate(db: Db) {

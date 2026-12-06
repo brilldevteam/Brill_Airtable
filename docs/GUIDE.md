@@ -253,3 +253,14 @@ Turn on **Limit clients to their own records** and, for each table, choose the P
 - Dashboards, Forms, trash, link pickers, other tables and everything else team-only are closed to them.
 - Your team (workspace members) always see everything. Turn the setting off to go back to the normal guest view.
 - Tag the client in the Person field (with "Notify people" on) and they're notified when you change their record.
+
+## Interfaces
+
+An interface is a simple page you design over one table — a searchable list (or cards) of its records that opens into a form.
+
+1. Open **Interfaces** in the top bar and click **New interface**, then **Edit interface**.
+2. Choose the table, optionally a view (to show only some records), the layout, and the heading of each record.
+3. Tick the fields people should **see**, which ones show **on the card**, and which they can **edit**. Calculated fields are always read-only.
+4. Tick **People can add new records** if you want that, and **Published** to let clients open it.
+
+Clients (people invited to just this base) only see published interfaces, and the server only sends them the fields you ticked — so a table can have internal columns (costs, notes) and still power a client page. With the [client portal](#client-portal) on, they also only see records that name them. Comments and history aren't shown in interfaces.

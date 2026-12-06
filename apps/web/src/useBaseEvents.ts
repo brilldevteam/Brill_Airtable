@@ -47,6 +47,7 @@ export function useBaseEvents(baseId: string | undefined) {
         case "records":
           queue(["viewRecords"]);
           queue(["dashboardData"]);
+          queue(["interfaceData"]);
           if (e.recordId) queue(["recordHistory", e.recordId]);
           break;
         case "comments":

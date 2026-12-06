@@ -15,6 +15,7 @@ import { registerBaseLogos } from "./baseLogos";
 import { registerNotifications } from "./notifications";
 import { registerDeveloper } from "./developer";
 import { registerPortal } from "./portal";
+import { registerInterfaces } from "./interfaces";
 import { registerMembers } from "./members";
 import { registerRealtime } from "./realtime";
 import { registerRoutes } from "./routes";
@@ -131,6 +132,7 @@ export function buildApp(db: Db, opts: AppOptions) {
     registerTrash(app, db);
     registerAutomations(app, db);
     registerDashboards(app, db);
+    registerInterfaces(app, db);
     registerShare(app, db, files);
     registerAirtableImport(app, db, files.saveFile, opts.airtable);
     registerBaseLogos(app, db, opts.filesDir);
